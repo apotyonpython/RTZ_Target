@@ -1,0 +1,12 @@
+# Build products and local runtime artifacts
+wheel-bridge/build/
+*.obj
+*.pdb
+*.lib
+*.exp
+*.log
+*.asi
+*.dll
+*.zip
+__pycache__/
+.data/

@@ -1,0 +1,38 @@
+RTZ_Target v0.1.5 — Windows x64
+================================
+
+1. Close the game and launcher.
+2. Extract this ZIP.
+3. Open File Explorer, paste this path into its address bar:
+
+   %LOCALAPPDATA%\AmericasLauncher\sources\vodka\target\release
+
+   If your installation differs, locate the active VISE root (vise.ini and
+   vise.log). An existing compatible VISE Luau installation is required.
+4. Back up previous RTZ files outside the watched scripts/plugins folders.
+5. Drag the included scripts and plugins folders into the release folder.
+   Merge folders and overwrite the old RTZ files only.
+6. Restart the game.
+
+   release\scripts\rtz_target.luau
+   release\scripts\lib\rtz_target_config.luau
+   release\plugins\rtz-wheel.asi
+
+No compiling required. Do not place the config at the root of scripts.
+Do not replace or delete vise-menu.asi or QuickCMD.
+
+Hold Left Alt to target a vehicle. Scroll wheel or Page Up/Page Down selects
+an action; left click or Enter executes it. Release Alt or right-click to exit.
+While targeting your own vehicle use Alt+F7 to register/unregister it.
+Unregistered vehicles display only in-game break window and simulated clone key
+where supported. Pedestrian actions and repair are disabled by default.
+
+Edit scripts\lib\rtz_target_config.luau to change behavior.
+The wheel ASI is precompiled. The wheel runtime has not yet been confirmed on
+the installed game; check vise.log for "RTZ Wheel: loaded" and "Raw wheel bridge
+connected". Restart the game if the ASI was installed while it was running.
+Use Page Up/Page Down if mouse scrolling is unavailable.
+
+This mod targets offline single-player VISE / Americas / VODKA.
+No game, launcher or VISE binaries are included.
+RTZ_PolyZones integration is planned for a future update.
