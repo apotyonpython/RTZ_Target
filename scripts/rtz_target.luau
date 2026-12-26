@@ -1,4 +1,4 @@
--- RTZ Target 0.1.5 | Original offline single-player VISE Luau interaction mod.
+-- RTZ Target 0.1.6 | Original offline single-player VISE Luau interaction mod.
 -- Targeted ABI: GTA VI 1.0.2.1, VISE source archive 4b2b328f643cef26f99608af294ede5f7b8d7211.
 -- Edit scripts/lib/rtz_target_config.luau for settings. No trainer patches needed.
 -- Configuration lives in scripts/lib/rtz_target_config.luau.
@@ -6,7 +6,23 @@ local cfg = require("rtz_target_config")
 if type(cfg)~="table" or type(cfg.ownershipRequired)~="boolean" then
     error("RTZ Target: invalid configuration; install the matching config file")
 end
-local VERSION = "0.1.5"
+local VERSION = "0.1.6"
+-- Performance controls remain safe with older configuration modules; install
+-- the matching config to opt out of continuous nearby scans by default.
+local function interval(v,default,min,max)
+    if type(v)~="number" or v~=v then return default end
+    return math.max(min,math.min(v,max))
+end
+local idleRayInterval=interval(cfg.idleRayInterval,0.20,0.10,0.50)
+local playerInterval=interval(cfg.playerInterval,0.10,0.05,0.25)
+local menuRefreshInterval=interval(cfg.menuRefreshInterval,0.30,0.15,0.75)
+local fallbackInterval=interval(cfg.fallbackInterval,1.0,0.75,5.0)
+local manualScanInterval=interval(cfg.manualScanInterval,0.45,0.20,2.0)
+local function targetMaxAge(t)
+    if t.source=="nearest" then return manualScanInterval+cfg.maxRayAge end
+    if t.source=="screen" then return fallbackInterval+cfg.maxRayAge end
+    return cfg.maxRayAge
+end
 if not vise.native or not vise.ui or not vise.input or not vise.ui.on_hud then
     vise.log("RTZ Target: VISE Luau with HUD and native bridge required")
     return
@@ -685,10 +701,11 @@ if cfg.extendedInputBlock then
             "INPUT_SCRIPT_PAD_UP","INPUT_SCRIPT_PAD_DOWN"}) do blockHashes[#blockHashes+1]=vise.joaat(name) end
     end
 end
+local aimMasks={0x07CE1E61,0xB2F377E8}
 local function block(aimOnly)
     if not cfg.blockGame then return false end
     local all=true
-    local masks=aimOnly and not cfg.extendedInputBlock and {0x07CE1E61,0xB2F377E8} or blockHashes
+    local masks=aimOnly and not cfg.extendedInputBlock and aimMasks or blockHashes
     for _,hash in ipairs(masks) do
         if not call("PAD::DISABLE_CONTROL_ACTION","i32,u32,b->",0,hash,true) then all=false end
     end
@@ -713,7 +730,22 @@ local clock, lastRefresh = 0,0
 local nearestMode, nextFallback = false,0
 local lastDiagnostic, diagnosticAt = "",0
 local toast, toastUntil = nil,0
-local snapshot = {active=false}
+local snapshot = {active=false,options={},selected=1}
+local publishedRows=nil
+local cachedPlayer,cachedPosition,nextPlayerCheck=nil,nil,0
+local function samplePlayer(fresh)
+    if fresh or not cachedPlayer or clock>=nextPlayerCheck then
+        local p=player()
+        local pp=p and pos(p)
+        if not pp or inVehicle(p)~=false then
+            cachedPlayer,cachedPosition=nil,nil
+        else
+            cachedPlayer,cachedPosition=p,pp
+        end
+        nextPlayerCheck=clock+playerInterval
+    end
+    return cachedPlayer,cachedPosition
+end
 -- Optional native companion uses the public VISE event bridge rather than
 -- simulating keypresses. It forwards only vertical wheel data during an
 -- active target lease, and only while the game owns foreground focus.
@@ -752,18 +784,24 @@ local function leaseWheel(on)
 end
 local function setToast(s) toast=s; toastUntil=clock+cfg.toastSeconds; log(s) end
 local function publish()
-    local options={}
-    for i,r in ipairs(rows) do options[i]={label=r.label,group=r.group} end
-    snapshot={active=active,kind=target and target.kind,dist=target and target.d,
-        selected=selected,options=options,toast=(clock<toastUntil and toast or nil),
-        mouse=cfg.mouseSelect and cfg.blockGame, source=target and target.source,
-        manual=nearestMode, diagnostic=nearestMode and fallbackReason or rayReason,
-        nearby=fallbackReason, candidates=candidateCount}
+    local currentToast=clock<toastUntil and toast or nil
+    -- Only materialize HUD rows when the menu changes. Nothing in the HUD
+    -- reads the per-frame diagnostic state, so do not allocate it every tick.
+    if publishedRows==rows and snapshot.active==active and snapshot.selected==selected
+        and snapshot.toast==currentToast then return end
+    local options=snapshot.options
+    if publishedRows~=rows then
+        options={}
+        for i,r in ipairs(rows) do options[i]={label=r.label,group=r.group} end
+        publishedRows=rows
+    end
+    snapshot={active=active,selected=selected,options=options,toast=currentToast}
 end
 local function close()
     leaseWheel(false)
     openCache={h=nil,time=-1,bones={}}
     active=false; target=nil; rows={}; selected=1; ray=nil; rayNext=0
+    cachedPlayer,cachedPosition,nextPlayerCheck=nil,nil,0
     oldUp=false; oldDown=false; lastRefresh=0; nearestMode=false; nextFallback=0
     rayReason="Scanning ray"; fallbackReason="Nearby scan pending"; candidateCount=0
 end
@@ -780,7 +818,7 @@ local function advance(dir)
     if #rows>0 then selected=((selected-1+dir)%#rows)+1 end
 end
 local function verifyTarget(p, ppos)
-    if not target or clock-stableAt<cfg.stabilize or clock-target.time>cfg.maxRayAge then return nil end
+    if not target or clock-stableAt<cfg.stabilize or clock-target.time>targetMaxAge(target) then return nil end
     if kind(target.h,p)~=target.kind then return nil end
     local current=pos(target.h)
     local limit=target.kind=="vehicle" and cfg.vehicleDistance or cfg.pedDistance
@@ -834,6 +872,11 @@ end
 vise.on_tick(function(dt)
     clock=clock+math.max(0,math.min(type(dt)=="number" and dt or 0.016,0.25))
     local held=key(cfg.activation)
+    -- An inactive script does not query any game natives or build HUD tables.
+    if not held and not active and not holdBlock then
+        untilRelease=false
+        publish(); return
+    end
     if not vise.native.available() or not vise.ui.available() then
         if held then warnOnce("runtime","native or HUD bridge unavailable; no actions will run") end
         close(); holdBlock=false; publish(); return
@@ -862,9 +905,8 @@ vise.on_tick(function(dt)
     if edge("ESC") or edge(cfg.cancel) or edge("F4") or edge("INSERT") then
         block(); close(); untilRelease=true; holdBlock=true; publish(); return
     end
-    local p=player()
-    local pp=p and pos(p)
-    if not pp or inVehicle(p)~=false then close(); untilRelease=true; publish(); return end
+    local p,pp=samplePlayer(false)
+    if not pp then close(); untilRelease=true; publish(); return end
     -- Sample virtual D-pad before masking gameplay so the MNK mapping is observable.
     local up,down=false,false
     if #rows>1 and rawWheelReadyUntil<=clock then
@@ -874,25 +916,38 @@ vise.on_tick(function(dt)
     if edge(cfg.manualNearestKey) then
         nearestMode=not nearestMode; ray=nil; rayNext=0; nextFallback=0
         target=nil; rows={}; selected=1; stableAt=clock
-        log("Detection mode: "..(nearestMode and "explicit nearest (not aim-based)" or "ray + screen fallback"))
+        log("Detection mode: "..(nearestMode and "explicit nearest (not aim-based)" or (cfg.fallback and "ray + screen fallback" or "ray only")))
     end
     local t,finished
-    local view=not nearestMode and readCamera() or nil
+    -- A blank eye does not need camera natives every frame. pollRay
+    -- samples the rendered view when starting and completing an async ray.
+    -- A visible target retains the immediate view-drift safety check.
+    local view=not nearestMode and target and target.view and readCamera() or nil
     if not nearestMode and target and target.view and not viewMatches(target.view,view) then
         target=nil; rows={}; selected=1; stableAt=clock
     end
     if nearestMode then
         if clock>=nextFallback then
-            t=nearbyTarget(clock,p,pp,true); finished=true; nextFallback=clock+cfg.fallbackInterval
+            t=nearbyTarget(clock,p,pp,true); finished=true; nextFallback=clock+manualScanInterval
         end
     else
         t,finished=pollRay(clock,p,pp,view)
-        if t then nextFallback=0
-        elseif cfg.fallback and view and rayReason~="Camera moved during ray" and clock>=nextFallback and (finished or not target or target.source~="ray") then
-            t=nearbyTarget(clock,p,pp,false); if t then t.view=view end; finished=true; nextFallback=clock+cfg.fallbackInterval
-        elseif finished and target and target.source=="screen" and clock-target.time<=cfg.maxRayAge then
-            -- Keep last fresh fallback result until the next scheduled scan.
-            finished=false
+        -- A successful ray leaves the optional fallback timer untouched.
+        if not t and finished then
+            local moved=rayReason=="Camera moved during ray"
+            if not moved then rayNext=math.max(rayNext,clock+idleRayInterval) end
+            -- Expensive nearby list/pool searches are strictly opt-in and
+            -- only run after a completed, unsuccessful ray (never in flight).
+            if cfg.fallback and not moved and clock>=nextFallback then
+                view=view or readCamera()
+                if view then
+                    t=nearbyTarget(clock,p,pp,false)
+                    if t then t.view=view end
+                    nextFallback=clock+fallbackInterval
+                end
+            elseif target and target.source=="screen" and clock-target.time<=targetMaxAge(target) then
+                finished=false
+            end
         end
     end
     if finished then
@@ -902,12 +957,12 @@ vise.on_tick(function(dt)
                 target=t; rows={}; selected=1; stableAt=clock; refresh(t,p)
             else
                 target=t
-                if clock-lastRefresh>=0.20 then refresh(t,p) end
+                if clock-lastRefresh>=menuRefreshInterval then refresh(t,p) end
             end
         else
             target=nil; rows={}; selected=1
         end
-    elseif target and clock-target.time>cfg.maxRayAge then target=nil; rows={}; selected=1 end
+    elseif target and clock-target.time>targetMaxAge(target) then target=nil; rows={}; selected=1 end
     leaseWheel(active and #rows>0)
     if edge(cfg.previous) then advance(-1) end
     if edge(cfg.next) then advance(1) end
@@ -928,8 +983,16 @@ vise.on_tick(function(dt)
         if down and not oldDown then advance(1) end
     end
     oldUp,oldDown=up,down
-    if cfg.manualRegistration and edge(cfg.registerKey) then registerTarget(p,pp)
-    elseif edge(cfg.selectKey) or (cfg.mouseSelect and blocked and edge("LMB")) then choose(p,pp) end
+    local registering=cfg.manualRegistration and edge(cfg.registerKey)
+    local selecting=not registering and (edge(cfg.selectKey) or (cfg.mouseSelect and blocked and edge("LMB")))
+    if target and (registering or selecting) then
+        -- Recheck live player state immediately before any game action.
+        local freshP,freshPos=samplePlayer(true)
+        if not freshPos or freshP~=p then
+            close(); untilRelease=true; publish(); return
+        end
+        if registering then registerTarget(freshP,freshPos) else choose(freshP,freshPos) end
+    end
     if cfg.diagnosticLogs and clock>=diagnosticAt then
         local summary=string.format("Detection: %s; %s; nearby candidates=%d; target=%s; rows=%d",
             rayReason,fallbackReason,candidateCount,target and (target.kind.."/"..target.source) or "none",#rows)
@@ -1013,4 +1076,4 @@ end)
 if vise.on_unload then
     vise.on_unload(function() close(); snapshot={active=false}; log("unloaded") end)
 end
-log("v"..VERSION.." loaded | vehicle access rules | actions-only HUD | ped interactions "..(cfg.pedInteractions and "enabled" or "disabled").." | raw wheel bridge optional")
+log("v"..VERSION.." loaded | vehicle access rules | actions-only HUD | ped interactions "..(cfg.pedInteractions and "enabled" or "disabled").." | ray-first performance mode | automatic fallback "..(cfg.fallback and "enabled" or "disabled").." | raw wheel bridge optional")
