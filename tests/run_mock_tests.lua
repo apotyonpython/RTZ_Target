@@ -1,7 +1,7 @@
 -- Pure Lua 5.4-compatible mock of VISE. Run from release root:
 -- lua tests/run_mock_tests.lua
 -- Does NOT test real game rendering/native behavior. Simulates the documented ABI.
-local path=arg and arg[1] or "scripts/rtz_target.luau"
+local path=os.getenv("RTZ_SCRIPT_PATH") or (arg and arg[1]) or "scripts/rtz_target.luau"
 local P,V,N,W=string.rep("p",16),string.rep("v",16),string.rep("n",16),string.rep("w",16)
 local ZERO=string.rep("\0",16)
 buffer={}
@@ -24,7 +24,7 @@ local function setup(enablePed,overrides,store)
     require=function(name) assert(name=="rtz_target_config");return cfg end
     local state={keys={},edges={},target=V,hit=true,coord={-0.9,0.35,0.65}, camera={-3,0.35,0.65}, yaw=-math.pi/2,lock=1,ratio=0,
         seat=true,fallbackCar=false,fallbackPed=false,projection=true,los=true,array=false,doors={[0]=true,[1]=true,[4]=true,[5]=true},actions={},logs={},
-        hud={},inputCalls=0,api=true,bridge=true,pedAlive=true,occupied=false,dpad={},exports={},emits={},listeners={},rects={},wheelEmits={},mask={},rayCalls=0,pedScans=0,windows={[0]=true,[1]=true},plate="TES123",store=store or {}}
+        hud={},nativeCalls=0,byName={},vehicleScans=0,poolScans=0,playerCalls=0,inputCalls=0,api=true,bridge=true,pedAlive=true,occupied=false,dpad={},exports={},emits={},listeners={},rects={},wheelEmits={},mask={},rayCalls=0,pedScans=0,windows={[0]=true,[1]=true},plate="TES123",store=store or {}}
     local function act(name,...)
         state.actions[#state.actions+1]={name,...}
     end
@@ -34,10 +34,12 @@ local function setup(enablePed,overrides,store)
             available=function() return state.api end,
             handle_valid=function(h) return type(h)=="string" and #h==16 and h~=ZERO end,
             call=function(name,sig,...)
+                state.nativeCalls=state.nativeCalls+1
+                state.byName[name]=(state.byName[name] or 0)+1
                 local a={...}
-                if name=="PLAYER::PLAYER_PED_ID" then return P end
+                if name=="PLAYER::PLAYER_PED_ID" then state.playerCalls=state.playerCalls+1; return P end
                 if name=="PED::GET_PED_NEARBY_VEHICLES" or name=="PED::GET_PED_NEARBY_PEDS" then
-                    if name=="PED::GET_PED_NEARBY_PEDS" then state.pedScans=state.pedScans+1 end
+                    if name=="PED::GET_PED_NEARBY_PEDS" then state.pedScans=state.pedScans+1 else state.vehicleScans=state.vehicleScans+1 end
                     assert(a[2].size==16)
                     if state.array then
                         a[2].values[0]=name=="PED::GET_PED_NEARBY_VEHICLES" and 65536 or 131072
@@ -161,8 +163,8 @@ local function setup(enablePed,overrides,store)
             end},
     }
     dofile(path)
-    function state.step(n)
-        for _=1,n or 1 do state.tick(.05);state.edges={} end
+    function state.step(n,dt)
+        for _=1,n or 1 do state.tick(dt or .05);state.edges={} end
     end
     function state.press(k)
         state.keys[k]=true;state.edges[k]=true;state.step();state.keys[k]=false;state.step()
@@ -182,6 +184,7 @@ local function setup(enablePed,overrides,store)
     end
     return state
 end
+if os.getenv("RTZ_BENCH_ONLY")=="1" then return setup end
 local s=setup()
 s.step(2); check(not s.hasText("Enter driver seat"),"inactive HUD stays hidden")
 s.open(); check(s.hasText("Enter driver seat"),"vehicle target acquired")
@@ -218,23 +221,23 @@ s.open();s.press("PAGEUP");s.press("ENTER")
 check(#s.emits==1 and s.emits[1][1]=="test.action" and #s.emits[1][2].handle_hex==32,"custom emits hex handle")
 check(s.exports["rtz_target.unregister"]("test"),"custom unregister")
 s=setup();s.open();s.unload();check(not s.hasText("Enter driver seat"),"unload closes")
-s=setup();s.hit=false;s.fallbackCar=true;s.open()
+s=setup(false,{fallback=true});s.hit=false;s.fallbackCar=true;s.open()
 check(s.hasText("Enter driver seat"),"automatic screen-nearby car fallback")
 s.press("ENTER");check(#s.actions==1 and s.actions[1][1]=="TASK::TASK_ENTER_VEHICLE","vehicle fallback dispatch")
-s=setup(true);s.hit=false;s.fallbackPed=true;s.open()
+s=setup(true,{fallback=true});s.hit=false;s.fallbackPed=true;s.open()
 check(s.hasText("Ask to stop"),"automatic screen-nearby pedestrian fallback")
 s.press("ENTER");check(#s.actions==1 and s.actions[1][1]=="TASK::TASK_STAND_STILL","pedestrian fallback dispatch")
-s=setup();s.hit=false;s.fallbackCar=true;s.projection=false;s.open()
+s=setup(false,{fallback=true});s.hit=false;s.fallbackCar=true;s.projection=false;s.open()
 check(not s.hasText("Enter driver seat"),"off-center fallback rejected")
 s.press("HOME");s.step(8);check(s.hasText("Enter driver seat"),"explicit nearest mode bypasses projection")
 s.press("ENTER");check(#s.actions==1 and s.actions[1][1]=="TASK::TASK_ENTER_VEHICLE","manual nearest dispatch")
-s=setup(true);s.hit=false;s.fallbackPed=true;s.los=false;s.open()
+s=setup(true,{fallback=true});s.hit=false;s.fallbackPed=true;s.los=false;s.open()
 check(not s.hasText("Ask to stop"),"automatic fallback LOS rejected")
-s=setup();s.hit=false;s.array=true;s.fallbackCar=true;s.open();check(s.hasText("Enter driver seat"),"managed vehicle array acquisition")
-s=setup(true);s.hit=false;s.array=true;s.fallbackPed=true;s.open();check(s.hasText("Ask to stop"),"managed ped array acquisition")
-s=setup();s.hit=false;s.array=true;s.fallbackCar=true;s.arrayBad=true;s.open()
+s=setup(false,{fallback=true});s.hit=false;s.array=true;s.fallbackCar=true;s.open();check(s.hasText("Enter driver seat"),"managed vehicle array acquisition")
+s=setup(true,{fallback=true});s.hit=false;s.array=true;s.fallbackPed=true;s.open();check(s.hasText("Ask to stop"),"managed ped array acquisition")
+s=setup(false,{fallback=true});s.hit=false;s.array=true;s.fallbackCar=true;s.arrayBad=true;s.open()
 check(s.hasText("Enter driver seat"),"invalid managed array falls back to direct nearest")
-s=setup();s.hit=false;s.fallbackCar=true;s.open();s.fallbackCar=false;s.press("ENTER")
+s=setup(false,{fallback=true});s.hit=false;s.fallbackCar=true;s.open();s.fallbackCar=false;s.press("ENTER")
 check(#s.actions==0,"fallback recheck blocks vanished entity")
 s=setup();s.negativeRay=true;s.open();check(s.hasText("Enter driver seat"),"negative nonzero shape handle accepted")
 -- Context-sensitive vehicle parts: no unrelated options.
@@ -281,7 +284,7 @@ check(s.inputCalls<=9*8 and s.mask[0x07CE1E61] and s.mask[0xB2F377E8],"light mas
 s=setup();s.target=W;s.open();check(s.inputCalls==2*8,"empty targeting only masks attack and melee")
 -- Release defaults and ownership gates.
 local defaults=assert(loadfile("scripts/lib/rtz_target_config.luau"))()
-check(defaults.ownershipRequired and not defaults.repair and not defaults.pedInteractions,"release config defaults")
+check(defaults.ownershipRequired and not defaults.repair and not defaults.pedInteractions and not defaults.fallback,"release config defaults")
 local restricted={ownershipRequired=true,repair=false}
 s=setup(false,restricted);s.open()
 check(s.hasText("Break window") and s.hasText("Clone key") and not s.hasText("Enter driver seat") and not s.hasText("Open driver door"),"unregistered vehicle actions only")
@@ -319,4 +322,26 @@ check(not s.hasText("Break window") and not s.hasAction("Clone key"),"config dis
 s=setup(false,restricted);s.fallbackCar=true;s.open();s.press("HOME");s.step(6)
 check(not s.hasText("Enter driver seat") and not s.hasText("Repair vehicle"),"nearest mode cannot bypass access")
 s.press("F7");s.step(6);check(not s.hasText("Enter driver seat"),"nearest mode does not register ambiguous car")
+-- Long-duration high-frequency blank aim: no entity list, nearest native,
+-- or pool traversal in default settings. No synchronous rays before selection.
+s=setup(false,restricted);s.target=W;s.fallbackCar=true;s.array=true;s.keys.LALT=true;s.step(600,1/60)
+check(s.vehicleScans==0 and s.pedScans==0,"blank eye never scans nearby pools by default")
+check((s.byName["VEHICLE::GET_CLOSEST_VEHICLE"] or 0)==0,"blank eye never does nearest-vehicle query")
+check(s.rayCalls<=55,"blank eye backoff limits raycasts to about five per second")
+check(s.playerCalls<=105,"player state sampled at most around 10 Hz")
+check(not s.byName["SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE"],"blank eye never runs synchronous shape tests")
+check(not s.hasText("Clone key"),"scenery stays blank despite nearby car")
+s.press("HOME");s.step(15);check(s.vehicleScans>0 and s.hasText("Clone key"),"explicit Home still supports nearest mode")
+s.keys.LALT=false;s.step();local total=s.nativeCalls;s.step(600,1/60)
+check(s.nativeCalls==total,"inactive target performs no game-native calls")
+-- Optional fallback is throttled and still retains a fresh menu between scans.
+s=setup(false,{fallback=true});s.hit=false;s.fallbackCar=true;s.keys.LALT=true;s.step(600,1/60)
+check(s.vehicleScans<=11 and s.vehicleScans>0,"opt-in nearby scans capped at about 1 Hz")
+check(s.hasText("Enter driver seat"),"optional fallback keeps fresh visible target")
+s.press("ENTER");check(#s.actions==1,"optional fallback validates current target on click")
+-- Fresh eligibility checks remain mandatory despite cached player state.
+s=setup(false,restricted);s.open();s.occupied=true;s.edges.ENTER=true;s.step(1,0.001)
+check(#s.actions==0,"cached on-foot state cannot authorize action after entering vehicle")
+s=setup(false,restricted);s.open();s.keys.LALT=false;s.step();s.keys.LALT=true;s.step(12,1/60)
+check(s.hasText("Clone key"),"ray targeting is responsive after reactivation")
 print("PASS: "..checks.." mock assertions")

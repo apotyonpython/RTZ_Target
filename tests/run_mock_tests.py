@@ -1,5 +1,5 @@
 """Optional Linux runner using liblua5.4, for syntax + mocked behavior only."""
-import ctypes as C, ctypes.util, os
+import ctypes as C, ctypes.util, os, sys
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -16,7 +16,7 @@ L.lua_close.argtypes=[C.c_void_p]
 s=L.luaL_newstate()
 try:
     L.luaL_openlibs(s)
-    rc=L.luaL_loadfilex(s,b"tests/run_mock_tests.lua",None)
+    rc=L.luaL_loadfilex(s,os.fsencode(sys.argv[1] if len(sys.argv)>1 else "tests/run_mock_tests.lua"),None)
     if rc==0: rc=L.lua_pcallk(s,0,-1,0,0,None)
     if rc: raise SystemExit(L.lua_tolstring(s,-1,None).decode("utf-8", "replace"))
 finally: L.lua_close(s)
