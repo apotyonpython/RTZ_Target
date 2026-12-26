@@ -28,7 +28,7 @@
     {
       "Id": "inventory",
       "Name": "RTZ Inventory",
-      "Summary": "Press Tab for 40 inventory slots, a five-slot hotbar and ground drops.",
+      "Summary": "Pre-release. Some features may not work. Use ⋯ → GitHub releases, then Install from file with the Manager ZIP.",
       "Repo": "RTZ_Inventory",
       "Pattern": "RTZ-Inventory-v*-Manager.zip",
       "Vise": "1.0.1"
@@ -37,8 +37,8 @@
   "News": [
     {
       "Title": "RTZ Inventory",
-      "Stage": "Released",
-      "Text": "Back up your Story Mode save first. Press Tab for pockets and 1-5 for the hotbar. With the inventory closed, use G near a drop if Target pickup support is unavailable. Dropped weapons lose attachments and expire after three minutes by default. Requires VISE 1.0.1 with Luau."
+      "Stage": "Pre-release",
+      "Text": "RTZ Inventory v0.4.3 is a work in progress. Some features may not work as expected. The Install button only finds stable releases. Open ⋯ → GitHub releases, download RTZ-Inventory-v0.4.3-Manager.zip, then choose ⋯ → Install from file. Back up your Story Mode save first. Press Tab for pockets and 1-5 for the hotbar. With the inventory closed, use G near a drop if Target pickup support is unavailable. Dropped weapons lose attachments and expire after three minutes by default. Requires VISE 1.0.1 with Luau."
     },
     {
       "Title": "RTZ PolyZones",
