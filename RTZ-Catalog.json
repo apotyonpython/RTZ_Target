@@ -1,0 +1,49 @@
+{
+  "Schema": 1,
+  "Mods": [
+    {
+      "Id": "quickcmd",
+      "Name": "QuickCMD",
+      "Summary": "Run slash commands from an in-game console.",
+      "Repo": "QuickCMD---Vise--Mod-Menu-PC--",
+      "Pattern": "*QuickCMD*All-in-One*.zip|*QuickCMD*.zip",
+      "Vise": ""
+    },
+    {
+      "Id": "target",
+      "Name": "RTZ Target",
+      "Summary": "Interact with vehicles using a contextual action wheel.",
+      "Repo": "RTZ_Target",
+      "Pattern": "*Target*Windows*x64*.zip|*Target*.zip",
+      "Vise": ""
+    },
+    {
+      "Id": "polyzones",
+      "Name": "RTZ PolyZones",
+      "Summary": "Draw, edit and save custom interaction zones.",
+      "Repo": "RTZ_PolyZones",
+      "Pattern": "RTZ-PolyZones-v*-Windows-x64.zip",
+      "Vise": ""
+    },
+    {
+      "Id": "inventory",
+      "Name": "RTZ Inventory",
+      "Summary": "Press Tab for 40 inventory slots, a five-slot hotbar and ground drops.",
+      "Repo": "RTZ_Inventory",
+      "Pattern": "RTZ-Inventory-v*-Manager.zip",
+      "Vise": "1.0.1"
+    }
+  ],
+  "News": [
+    {
+      "Title": "RTZ Inventory",
+      "Stage": "Released",
+      "Text": "Back up your Story Mode save first. Press Tab for pockets and 1-5 for the hotbar. With the inventory closed, use G near a drop if Target pickup support is unavailable. Dropped weapons lose attachments and expire after three minutes by default. Requires VISE 1.0.1 with Luau."
+    },
+    {
+      "Title": "RTZ PolyZones",
+      "Stage": "Released",
+      "Text": "Create and edit custom interaction zones in Story Mode. Works with RTZ Target v0.1.5 and v0.1.6. Cursor drawing uses VISE 1.0.1. Use Manage to install a local ZIP or check for a stable release."
+    }
+  ]
+}
