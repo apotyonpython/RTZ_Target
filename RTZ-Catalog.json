@@ -32,9 +32,22 @@
       "Repo": "RTZ_Inventory",
       "Pattern": "RTZ-Inventory-v*-Manager.zip",
       "Vise": "1.0.1"
+    },
+    {
+      "Id": "nonpc",
+      "Name": "RTZ No NPC Mod",
+      "Summary": "Hide pedestrians, clear traffic too, or press F1 for normal streets. Requires VISE 1.0.1 with Luau.",
+      "Repo": "RTZ_NoNPC",
+      "Pattern": "RTZ-No-NPC-v*-Windows-x64.zip",
+      "Vise": "1.0.1"
     }
   ],
   "News": [
+    {
+      "Title": "RTZ No NPC Mod",
+      "Stage": "Released",
+      "Text": "Use Ctrl + F1 to cycle modes. No pedestrians keeps traffic moving. Empty world clears both pedestrians and traffic. Press F1 to return to normal. Initial cleanup may take up to 30 seconds and cause brief stutters or longer frame times. Occasional NPCs may appear briefly before cleanup removes them. Vehicles left outside may despawn, including your own. Park them in a garage first. Requires VISE 1.0.1 with Luau."
+    },
     {
       "Title": "RTZ Inventory",
       "Stage": "Pre-release",
