@@ -25,12 +25,21 @@ A lightweight, standalone single-player interaction mod with a minimal black-and
 
 ![Targeted hood interaction](screenshots/open-hood.webp)
 
+## v0.1.6 — performance update
+
+Ray-first targeting reduces unnecessary native calls while Alt is held. Automatic nearby vehicle/ped scans are disabled by default; a slower fallback remains configurable, and Alt+Home still enables explicit nearest mode. Empty raycasts are paced, player checks are cached, and HUD rows only update when changed. Existing vehicle interactions and wheel support are preserved.
+
+In simulated 60-tick/s tests over 10 seconds, scenery targeting dropped from 5,997 to 2,032 native calls (66% fewer); vehicle targeting dropped from 11,746 to 9,022 (23% fewer). These are mock counts, not measured FPS. Live performance is pending confirmation.
+
 ## Installation — no compiling required
+
+**RTZ Mod Manager:** close the game and refresh the mod list, then update RTZ_Target to v0.1.6. The full Windows x64 ZIP includes the script, matching configuration, and existing precompiled wheel companion. Back up custom configuration values first; retain the new performance defaults when merging them.
+
 
 **Requirements:** Windows x64, an existing Americas/VODKA installation with the VISE Luau runtime and compatible native/HUD bridge. This release targets the tested 1.0.2.1 game API; other builds are not guaranteed. No FiveM, ox_target, QuickCMD, or other RTZ mods are required.
 
 1. Close the game and launcher.
-2. Download `RTZ-Target-v0.1.5-Windows-x64.zip` under **Assets** on the [latest release](https://github.com/apotyonpython/RTZ_Target/releases/latest).
+2. Download `RTZ-Target-v0.1.6-Windows-x64.zip` under **Assets** on the [latest release](https://github.com/apotyonpython/RTZ_Target/releases/latest).
 3. Extract the ZIP.
 4. Open File Explorer and enter:
 
@@ -77,15 +86,15 @@ RTZ uses a mod-managed access registry because a reliable native ownership gette
 
 Inspect `vise.log` in the active release root. Look for:
 
-- `RTZ Target: v0.1.5 loaded` — script loaded.
+- `RTZ Target: v0.1.6 loaded` — script loaded.
 - `RTZ Wheel: loaded; waiting for target lease` — ASI initialized.
 - `RTZ Target: Raw wheel bridge connected` — wheel bridge replied while the target menu was active.
 
-If scrolling doesn't work, verify that the ASI is in the active VISE **plugins** directory, close and restart the game, and check the log. Page Up and Page Down remain available. If options do not appear, stand closer and aim at an interactable vehicle panel.
+If scrolling doesn't work, verify that the ASI is in the active VISE **plugins** directory, close and restart the game, and check the log. Page Up and Page Down remain available. If options do not appear, stand closer and aim at an interactable vehicle panel. If your build requires the old nearby detection, set `fallback = true` in the config (scans are now throttled to one per second by default).
 
 ## Development
 
-Lua/Luau script, configuration, C++ wheel bridge source, and mock tests are included here. The release includes a user-compiled x64 wheel binary. Mock tests cover targeting/action gating and UI/input logic; live wheel operation still needs confirmation on the installed game. See [release notes](RELEASE_NOTES.md) and [changelog](CHANGELOG.md).
+Lua/Luau script, configuration, C++ wheel bridge source, and mock tests are included here. The release includes a user-compiled x64 wheel binary. All 101 mock assertions passed; the VISE native validator reports zero errors or warnings. Live performance and wheel operation still need confirmation on the installed game. See [release notes](RELEASE_NOTES.md) and [changelog](CHANGELOG.md).
 
 Run the mocked tests with Lua 5.4: `lua tests/run_mock_tests.lua` from the repository root. Advanced users can rebuild the companion using `wheel-bridge/Build-Wheel.cmd` with Visual Studio 2022 C++ x64 Build Tools.
 

@@ -1,6 +1,10 @@
-RTZ_Target v0.1.5 — Windows x64
+RTZ_Target v0.1.6 — Windows x64
 ================================
 
+RTZ Mod Manager: refresh the mod list and update RTZ_Target. Back up any
+custom configuration first. Restart the game when installation is complete.
+
+Manual installation:
 1. Close the game and launcher.
 2. Extract this ZIP.
 3. Open File Explorer, paste this path into its address bar:
@@ -28,7 +32,10 @@ Unregistered vehicles display only in-game break window and simulated clone key
 where supported. Pedestrian actions and repair are disabled by default.
 
 Edit scripts\lib\rtz_target_config.luau to change behavior.
-The wheel ASI is precompiled. The wheel runtime has not yet been confirmed on
+The v0.1.6 performance defaults disable automatic nearby scans. If needed,
+set fallback = true for slower automatic nearby detection. Alt+Home remains
+explicit nearest mode.
+The wheel ASI is precompiled and unchanged. The wheel runtime has not yet been confirmed on
 the installed game; check vise.log for "RTZ Wheel: loaded" and "Raw wheel bridge
 connected". Restart the game if the ASI was installed while it was running.
 Use Page Up/Page Down if mouse scrolling is unavailable.

@@ -1,30 +1,25 @@
-# RTZ_Target v0.1.5
+# RTZ_Target v0.1.6 — Performance Update
 
-First packaged drag-and-drop Windows x64 release.
+Full standalone Windows x64 release, compatible with the existing RTZ Mod Manager update workflow.
 
-### What's included
+## Changes
 
-- Minimal black/cyan action-only target menu.
-- Hood, trunk and door-specific targeting, seat entry, engine and lock actions for accessible vehicles.
-- Instant key clone and window break for faster vehicle thefts in-game.
-- RTZ vehicle access registry and configurable interaction rules.
-- Bottom-of-screen action notifications.
-- Precompiled native scroll-wheel companion (no compiler needed).
-- Configurable pedestrian actions and vehicle repair, disabled by default.
-- Planned integration with the upcoming RTZ_PolyZones release; zones are not included or active yet.
+- Optimized targeting while holding Alt, especially when looking at scenery.
+- Disabled automatic nearby-vehicle scans by default. Optional slower fallback and Alt+Home nearest mode remain available.
+- Reduced raycast frequency on misses, cached player checks, avoided unnecessary camera queries and HUD allocations.
+- Preserves contextual doors, seats, hood and trunk, ownership/access rules, wheel navigation, bottom notifications and the actions-only menu.
+- Includes existing precompiled wheel ASI; no compiling required.
 
-### Install
+## Installation
 
-Download **RTZ-Target-v0.1.5-Windows-x64.zip**, unzip it and merge its `scripts` and `plugins` folders into:
+Close the game, refresh RTZ Mod Manager, then update RTZ_Target to v0.1.6. For manual install, extract the full Windows x64 ZIP and merge its scripts and plugins folders into the active VISE release root. Back up any custom settings first and preserve the new performance defaults when merging.
 
-```text
-%LOCALAPPDATA%\AmericasLauncher\sources\vodka\target\release
-```
+## Verification
 
-Use the actual active VISE root if different. Back up old RTZ files first and restart your game. Existing VISE Luau/native bridge required. No QuickCMD or other RTZ mod is required.
+101 mock regression assertions passed. VISE native validation: zero errors/warnings.
 
-Hold Left Alt to target, scroll or use Page Up/Page Down, and click or press Enter to select. Use Alt+F7 to register your vehicle. Edit `scripts/lib/rtz_target_config.luau` to customize behavior.
+At 60 simulated ticks per second for 10 seconds:
+- Aiming at scenery: 5,997 → 2,032 native calls (66% fewer); nearby scans 39 → 0.
+- Aiming at a vehicle: 11,746 → 9,022 native calls (23% fewer).
 
-### Verification
-
-88 mock assertions passed. The included owner-supplied wheel ASI is an x64 PE DLL with the expected VISE entry points and wheel event identifiers. Live mouse-wheel functionality is not yet confirmed; use the keyboard fallback if needed. Screenshot examples demonstrate the interaction HUD. 
+Actual FPS improvement still requires in-game verification; the above figures are mock native-call counts, not measured FPS. No changes to RTZ_PolyZones, QuickCMD, VISE, or game files.
